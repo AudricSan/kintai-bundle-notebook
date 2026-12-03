@@ -1,0 +1,27 @@
+{
+    "name": "kintai/bundle-notebook",
+    "description": "Bundle officiel Kintai : carnet de notes d'équipe (organisation ou magasin, épinglage, expiration).",
+    "type": "library",
+    "license": "MIT",
+    "require": {
+        "php": "^8.3"
+    },
+    "require-dev": {
+        "phpunit/phpunit": "^12.5"
+    },
+    "autoload": {
+        "psr-4": {
+            "Kintai\\Bundles\\Notebook\\": "src/"
+        }
+    },
+    "autoload-dev": {
+        "psr-4": {
+            "Kintai\\Bundles\\Notebook\\Tests\\": "tests/"
+        }
+    },
+    "config": {
+        "sort-packages": true
+    },
+    "minimum-stability": "stable",
+    "prefer-stable": true
+}
