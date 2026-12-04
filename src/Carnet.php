@@ -10,12 +10,13 @@ use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
+use Kintai\Contract\Droits\DroitsMagasin;
 use stdClass;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 
 /**
- * Règles du carnet de notes (table `notebook_entries`). Tout est revérifié en base à chaque appel : ni l'identifiant
- * d'une note ni celui d'un magasin venus du client ne prouvent un droit.
+ * Règles du carnet de notes (table `notebook_entries`). Tout est revérifié à chaque appel (droits via `DroitsMagasin` du
+ * contrat) : ni l'identifiant d'une note ni celui d'un magasin venus du client ne prouvent un droit.
  *
  *  - lecture : notes de l'organisation (`store_id` nul) et des magasins du périmètre `notebook.view` ;
  *  - publication : `notebook.create` dans le magasin visé ; une note d'organisation exige `create` global ;
@@ -81,11 +82,13 @@ final class Carnet
      */
     public static function magasinsPourEcrire(int $userId): array
     {
-        $global = Droits::global($userId, 'notebook.create');
+        $perimetre = self::droits()->magasinsPour($userId, 'notebook.create');
+        // Périmètre nul = rôle global : toute l'organisation, donc tous les magasins.
+        $global = $perimetre === null;
         $requete = DB::table('stores')->whereNull('deleted_at')->where('actif', true)->orderBy('nom');
 
         if (! $global) {
-            $requete->whereIn('id', Droits::magasins($userId, 'notebook.create'));
+            $requete->whereIn('id', $perimetre);
         }
 
         $magasins = [];
@@ -107,7 +110,7 @@ final class Carnet
     {
         $maintenant ??= CarbonImmutable::now('UTC');
 
-        if (! Droits::peut($userId, 'notebook.create', $magasinId)) {
+        if (! self::droits()->peut($userId, 'notebook.create', $magasinId)) {
             throw new AuthorizationException(__('notebook.error_forbidden'));
         }
 
@@ -192,8 +195,9 @@ final class Carnet
     /** Requête des notes lisibles par l'utilisateur ; nulle s'il n'a la permission de lecture nulle part. */
     private static function notesVisibles(int $userId): ?Builder
     {
-        $global = Droits::global($userId, 'notebook.view');
-        $magasins = Droits::magasins($userId, 'notebook.view');
+        $perimetre = self::droits()->magasinsPour($userId, 'notebook.view');
+        $global = $perimetre === null;
+        $magasins = $perimetre ?? [];
 
         if (! $global && $magasins === []) {
             return null;
@@ -234,7 +238,7 @@ final class Carnet
 
     private static function peutGerer(int $userId, ?int $magasinId): bool
     {
-        return Droits::peut($userId, 'notebook.manage', $magasinId);
+        return self::droits()->peut($userId, 'notebook.manage', $magasinId);
     }
 
     private static function peutModifier(int $userId, stdClass $note): bool
@@ -242,7 +246,13 @@ final class Carnet
         $magasinId = self::magasinDe($note);
 
         return self::peutGerer($userId, $magasinId)
-            || ((int) $note->author_id === $userId && Droits::peut($userId, 'notebook.create', $magasinId));
+            || ((int) $note->author_id === $userId && self::droits()->peut($userId, 'notebook.create', $magasinId));
+    }
+
+    /** Droits par magasin calculés par le noyau (contrat, révision 6). */
+    private static function droits(): DroitsMagasin
+    {
+        return app(DroitsMagasin::class);
     }
 
     private static function magasinDe(stdClass $note): ?int

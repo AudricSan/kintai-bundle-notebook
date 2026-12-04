@@ -27,10 +27,10 @@ rôles se règlent dans l'écran des rôles.
 
 ## Couplage au noyau
 
-Le bundle n'importe rien de l'application (`App\`). Il lit par requêtes les tables du noyau `users` (`nom`), `stores`
-(`nom`, `fuseau`, `actif`, `deleted_at`), `role_assignments` et `role_permissions` : le middleware `permission:` du noyau
-ne dit que « détenue quelque part », alors que le carnet a besoin du périmètre exact (classe `Droits`, même sémantique
-que le noyau : `store_id` nul = rôle global). Un changement de ce schéma côté noyau est à répercuter dans `Droits`.
+Le bundle n'importe rien de l'application (`App\`), seulement `Kintai\Contract`. Il lit par requêtes les tables du noyau
+`users` (`nom`) et `stores` (`nom`, `fuseau`, `actif`, `deleted_at`). Le périmètre exact des permissions (le middleware
+`permission:` ne dit que « détenue quelque part ») vient du service `DroitsMagasin` du contrat, révision 6 : un
+périmètre nul = rôle global. Contrat : `contrat` 1, `contrat_revision` 6.
 
 ## Limites connues (reprises de l'ancien bundle, non portées)
 
